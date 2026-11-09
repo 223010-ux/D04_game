@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Piano Tiles - White Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@700;900&display=swap');
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #0f172a; /* Dark background base */
+            overflow: hidden;
+            font-family: 'Montserrat', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #app-container {
+            position: relative;
+            width: 100%;
+            max-width: 450px;
+            height: 100%;
+            margin: 0 auto;
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            overflow: hidden;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        #start-screen {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(5px);
+        }
+
+        #result-screen {
+            background: rgba(15, 23, 42, 0.9);
+            display: none;
+            backdrop-filter: blur(8px);
+        }
+
+        #game-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            display: none;
+        }
+
+        .play-btn {
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 24px;
+            font-weight: 900;
+            padding: 16px 40px;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+            border: none;
+            transition: transform 0.1s, box-shadow 0.1s;
+            text-transform: uppercase;
+            margin-top: 20px;
+        }
+        .play-btn:active {
+            transform: scale(0.95);
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+        }
+
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 20px;
+            box-sizing: border-box;
+            z-index: 20;
+            pointer-events: none;
+            display: none;
+        }
+
+        .hud-text {
+            color: #fff;
+            font-size: 24px;
+            font-weight: 900;
+            text-shadow: 0px 2px 4px rgba(0,0,0,0.8);
+        }
+
+        #combo-display {
+            color: #38bdf8;
+            font-size: 28px;
+            transition: transform 0.1s;
+        }
+        .combo-pop {
+            transform: scale(1.3);
+        }
+
+        #countdown-display {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #fff;
+            font-size: 80px;
+            font-weight: 900;
+            text-shadow: 0px 0px 20px rgba(255, 255, 255, 0.8);
+            z-index: 30;
+            pointer-events: none;
+            display: none;
+            animation: pop 1s infinite;
+        }
+
+        @keyframes pop {
+            0% { transform: translate(-50%, -50%) scale(0.8); opacity: 0; }
+            20% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+            50% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(0.9); opacity: 0; }
+        }
+
+        /* Result Screen BAM! Animation */
+        #result-content {
+            opacity: 0;
+            transform: scale(0.5);
+            text-align: center;
+        }
+        .bam-anim {
+            animation: bam 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes bam {
+            0% { opacity: 0; transform: scale(0.3); }
+            60% { opacity: 1; transform: scale(1.1); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        .result-score {
+            font-size: 80px;
+            color: #fff;
+            font-weight: 900;
+            text-shadow: 0 0 30px rgba(255,255,255,0.8);
+            line-height: 1;
+            margin: 10px 0;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <!-- HUD (Score & Combo) -->
+        <div id="hud">
+            <div class="hud-text">SCORE: <span id="score-val">0</span></div>
+            <div class="hud-text" id="combo-display">COMBO 0</div>
+        </div>
+
+        <!-- Countdown HUD -->
+        <div id="countdown-display">3</div>
+
+        <!-- Start Screen -->
+        <div id="start-screen" class="screen">
+            <h1 class="text-white text-5xl font-black mb-6 text-center drop-shadow-[0_0_15px_rgba(255,255,255,0.8)]">
+                PIANO<br>TILES
+            </h1>
+            <div class="flex flex-col gap-4 mt-4 w-72">
+                <button class="play-btn" style="margin-top: 0; background: #a7f3d0;" onclick="startGame(1)">LEVEL 1 (EASY)</button>
+                <button class="play-btn" style="margin-top: 0; background: #fef08a;" onclick="startGame(2)">LEVEL 2 (NORMAL)</button>
+                <button class="play-btn" style="margin-top: 0; background: #fca5a5;" onclick="startGame(3)">LEVEL 3 (HARD)</button>
+            </div>
+            <p class="text-gray-300 mt-6 font-bold">D, F, J, K or Tap to Play</p>
+        </div>
+
+        <!-- Result Screen -->
+        <div id="result-screen" class="screen">
+            <div id="result-content">
+                <div class="text-cyan-400 text-3xl font-black tracking-widest uppercase">Finished!</div>
+                <div class="result-score" id="final-score">0</div>
+                <div class="text-white text-xl font-bold mb-8">MAX COMBO: <span id="max-combo-val" class="text-yellow-400">0</span></div>
+                <button class="play-btn" onclick="restartGame()">RETRY</button>
+            </div>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="game-screen">
+            <canvas id="game-canvas"></canvas>
+        </div>
+    </div>
+
+    <script>
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const resultContent = document.getElementById('result-content');
+        const hud = document.getElementById('hud');
+        const scoreVal = document.getElementById('score-val');
+        const comboDisplay = document.getElementById('combo-display');
+        const countdownDisplay = document.getElementById('countdown-display');
+        
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+
+        // Game Configuration
+        const TOTAL_NOTES = 50;
+        let currentSpeed = 7;
+        let currentGap = 30;
+
+        // Game State Variables
+        let isPlaying = false;
+        let isCountingDown = false;
+        let score = 0;
+        let combo = 0;
+        let maxCombo = 0;
+        let notesSpawned = 0;
+        let notesProcessed = 0;
+        
+        let tiles = [];
+        let animationFrameId;
+        
+        const activeLanes = [false, false, false, false];
+        const pointerToLane = new Map();
+
+        // Web Audio API
+        let audioCtx;
+        const notes = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25];
+        let noteIndex = 0;
+        const holdOscillators = [null, null, null, null];
+
+        function resizeCanvas() {
+            canvas.width = gameScreen.clientWidth;
+            canvas.height = gameScreen.clientHeight;
+        }
+        window.addEventListener('resize', () => {
+            if (isPlaying || isCountingDown) resizeCanvas();
+        });
+
+        function initAudio() {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playBeep() {
+            if (!audioCtx) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(notes[noteIndex % notes.length], audioCtx.currentTime);
+                noteIndex++;
+
+                gain.gain.setValueAtTime(0, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.5, audioCtx.currentTime + 0.05);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.4);
+            } catch(e) {}
+        }
+
+        function startHoldSound(lane) {
+            if (!audioCtx || holdOscillators[lane]) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(notes[noteIndex % notes.length], audioCtx.currentTime);
+                noteIndex++;
+
+                gain.gain.setValueAtTime(0, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + 0.1);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+
+                holdOscillators[lane] = { osc, gain };
+            } catch(e) {}
+        }
+
+        function stopHoldSound(lane) {
+            if (!audioCtx || !holdOscillators[lane]) return;
+            try {
+                const { osc, gain } = holdOscillators[lane];
+                gain.gain.linearRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+                osc.stop(audioCtx.currentTime + 0.1);
+                holdOscillators[lane] = null;
+            } catch(e) {}
+        }
+
+        function updateCombo(reset = false) {
+            if (reset) {
+                combo = 0;
+                comboDisplay.style.color = '#94a3b8'; // gray on reset
+            } else {
+                combo++;
+                if (combo > maxCombo) maxCombo = combo;
+                comboDisplay.style.color = '#38bdf8'; // cyan on hit
+            }
+            comboDisplay.innerText = `COMBO ${combo}`;
+            
+            // Pop animation
+            comboDisplay.classList.remove('combo-pop');
+            void comboDisplay.offsetWidth; // trigger reflow
+            comboDisplay.classList.add('combo-pop');
+        }
+
+        function updateScore(points) {
+            score += points;
+            scoreVal.innerText = score;
+        }
+
+        class Tile {
+            constructor(yOffset) {
+                this.lane = Math.floor(Math.random() * 4);
+                this.type = Math.random() > 0.65 ? 'long' : 'short';
+                this.height = this.type === 'long' ? 350 : 130;
+                this.originalHeight = this.height;
+                
+                this.y = yOffset - this.height;
+                this.cleared = false;
+                this.isBeingHeld = false;
+                this.missed = false; // Track if we missed it so we only process it once
+            }
+
+            draw(ctx, laneWidth) {
+                if (this.cleared) return;
+
+                const margin = 2;
+                const drawX = this.lane * laneWidth + margin;
+                const drawW = laneWidth - margin * 2;
+                const drawY = this.y;
+                const drawH = this.height;
+
+                if (drawH <= 0) return;
+
+                // Bright White Background for both
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowColor = 'rgba(255, 255, 255, 0.5)';
+                ctx.shadowBlur = 10;
+                
+                ctx.beginPath();
+                ctx.roundRect(drawX, drawY, drawW, drawH, 8);
+                ctx.fill();
+                ctx.shadowBlur = 0; // reset
+
+                // Decoration for Long Tile
+                if (this.type === 'long' && drawH > 40) {
+                    const centerX = drawX + drawW / 2;
+                    const lineStartY = drawY + 20;
+                    const circleY = drawY + drawH - 25;
+                    const circleRadius = 8;
+
+                    // Dark Blue / Black inner line
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 4;
+                    
+                    // Vertical Line
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, lineStartY);
+                    ctx.lineTo(centerX, circleY - circleRadius);
+                    ctx.stroke();
+                    
+                    // Circle at bottom
+                    ctx.beginPath();
+                    ctx.arc(centerX, circleY, circleRadius, 0, Math.PI * 2);
+                    if (this.isBeingHeld) {
+                        ctx.fillStyle = '#0f172a';
+                        ctx.fill();
+                    } else {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fill();
+                        ctx.stroke();
+                    }
+                }
+            }
+        }
+
+        function gameLoop() {
+            if (!isPlaying && !isCountingDown) return;
+
+            const w = canvas.width;
+            const h = canvas.height;
+            const laneWidth = w / 4;
+            const hitLineY = h - 180; // Hit zone baseline
+
+            // Draw Background (Dark Gradient)
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+            bgGrad.addColorStop(0, '#1e293b');
+            bgGrad.addColorStop(1, '#0f172a');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Draw Lane Dividers (Clear but subtle)
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+            ctx.lineWidth = 2;
+            for(let i = 1; i < 4; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * laneWidth, 0);
+                ctx.lineTo(i * laneWidth, h);
+                ctx.stroke();
+            }
+
+            // Draw Hit Zone Line
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, hitLineY);
+            ctx.lineTo(w, hitLineY);
+            ctx.stroke();
+
+            // Process Tiles
+            for (let i = 0; i < tiles.length; i++) {
+                let t = tiles[i];
+                if (t.cleared) continue;
+
+                if (isPlaying) {
+                    if (t.isBeingHeld) {
+                        if (activeLanes[t.lane]) {
+                            t.height -= currentSpeed;
+                            t.y += currentSpeed; 
+                            
+                            if (t.height <= 0) {
+                                t.cleared = true;
+                                t.isBeingHeld = false;
+                                updateScore(2);
+                                notesProcessed++;
+                                stopHoldSound(t.lane);
+                                playBeep();
+                                checkGameEnd();
+                            }
+                        } else {
+                            t.isBeingHeld = false;
+                            stopHoldSound(t.lane);
+                            // Forgiveness rule: If >= 70% completed (<= 30% remaining height), count as cleared
+                            if (t.height <= t.originalHeight * 0.3) {
+                                t.cleared = true;
+                                updateScore(2);
+                                notesProcessed++;
+                                playBeep();
+                                checkGameEnd();
+                            }
+                        }
+                    } else {
+                        t.y += currentSpeed;
+                    }
+                }
+
+                t.draw(ctx, laneWidth);
+
+                // Miss condition: Tile completely falls off
+                if (isPlaying && !t.cleared && t.y > h && !t.missed) {
+                    t.missed = true;
+                    updateCombo(true); // reset combo
+                    notesProcessed++;
+                    checkGameEnd();
+                }
+            }
+
+            if (isPlaying) {
+                // Spawn logic (Up to TOTAL_NOTES)
+                if (notesSpawned < TOTAL_NOTES) {
+                    const lastTile = tiles[tiles.length - 1];
+                    if (lastTile && lastTile.y > 0) {
+                        const gap = 30;
+                        tiles.push(new Tile(lastTile.y - currentGap));
+                        notesSpawned++;
+                    }
+                }
+            }
+
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function checkGameEnd() {
+            if (notesProcessed >= TOTAL_NOTES) {
+                isPlaying = false;
+                setTimeout(showResultScreen, 500); // Short delay before result
+            }
+        }
+
+        function pressLane(lane) {
+            activeLanes[lane] = true;
+            if (!isPlaying) return;
+
+            const h = canvas.height;
+            const hitLineY = h - 180;
+
+            let targetTile = null;
+            for (let i = 0; i < tiles.length; i++) {
+                if (tiles[i].lane === lane && !tiles[i].cleared && !tiles[i].isBeingHeld && !tiles[i].missed) {
+                    if (!targetTile || tiles[i].y > targetTile.y) {
+                        targetTile = tiles[i];
+                    }
+                }
+            }
+
+            if (targetTile) {
+                const bottomEdge = targetTile.y + targetTile.height;
+                // Generous Hitbox (Bottom half of screen)
+                if (bottomEdge > hitLineY - 300 && targetTile.y < h) {
+                    if (targetTile.type === 'short') {
+                        targetTile.cleared = true;
+                        updateScore(1);
+                        updateCombo();
+                        notesProcessed++;
+                        playBeep();
+                        checkGameEnd();
+                    } else if (targetTile.type === 'long') {
+                        targetTile.isBeingHeld = true;
+                        updateCombo(); // initial tap combo
+                        startHoldSound(lane);
+                    }
+                }
+            }
+        }
+
+        function releaseLane(lane) {
+            activeLanes[lane] = false;
+            stopHoldSound(lane);
+        }
+
+        // Event Listeners
+        canvas.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const laneWidth = canvas.width / 4;
+            const lane = Math.floor((e.clientX - rect.left) / laneWidth);
+            pointerToLane.set(e.pointerId, lane);
+            pressLane(lane);
+        });
+
+        canvas.addEventListener('pointerup', (e) => {
+            e.preventDefault();
+            if (pointerToLane.has(e.pointerId)) {
+                releaseLane(pointerToLane.get(e.pointerId));
+                pointerToLane.delete(e.pointerId);
+            }
+        });
+
+        canvas.addEventListener('pointercancel', (e) => {
+            if (pointerToLane.has(e.pointerId)) {
+                releaseLane(pointerToLane.get(e.pointerId));
+                pointerToLane.delete(e.pointerId);
+            }
+        });
+
+        const keyMap = { 'd': 0, 'f': 1, 'j': 2, 'k': 3, 'D': 0, 'F': 1, 'J': 2, 'K': 3 };
+        window.addEventListener('keydown', (e) => {
+            if (e.repeat) return;
+            const lane = keyMap[e.key];
+            if (lane !== undefined) pressLane(lane);
+        });
+        window.addEventListener('keyup', (e) => {
+            const lane = keyMap[e.key];
+            if (lane !== undefined) releaseLane(lane);
+        });
+
+        window.startGame = function(level = 2) {
+            initAudio();
+
+            // Set Difficulty
+            if (level === 1) {
+                currentSpeed = 5;
+                currentGap = 50;
+            } else if (level === 3) {
+                currentSpeed = 12;
+                currentGap = 20;
+            } else { // Level 2 (Normal)
+                currentSpeed = 8;
+                currentGap = 35;
+            }
+
+            startScreen.style.display = 'none';
+            resultScreen.style.display = 'none';
+            resultContent.classList.remove('bam-anim');
+            gameScreen.style.display = 'block';
+            hud.style.display = 'flex';
+
+            resizeCanvas();
+            score = 0;
+            combo = 0;
+            maxCombo = 0;
+            notesSpawned = 0;
+            notesProcessed = 0;
+            
+            scoreVal.innerText = '0';
+            comboDisplay.innerText = 'COMBO 0';
+            comboDisplay.style.color = '#94a3b8';
+            noteIndex = 0;
+            isPlaying = false;
+            isCountingDown = true;
+
+            for(let i=0; i<4; i++) {
+                activeLanes[i] = false;
+                stopHoldSound(i);
+            }
+            pointerToLane.clear();
+
+            tiles = [];
+            let currentY = canvas.height - 300; 
+            for(let i = 0; i < 6; i++) {
+                let t = new Tile(currentY);
+                tiles.push(t);
+                currentY -= (t.height + currentGap);
+                notesSpawned++;
+            }
+
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            gameLoop();
+
+            countdownDisplay.style.display = 'block';
+            let count = 3;
+            countdownDisplay.innerText = count;
+            
+            if (window.countdownInterval) clearInterval(window.countdownInterval);
+
+            window.countdownInterval = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    countdownDisplay.innerText = count;
+                } else if (count === 0) {
+                    countdownDisplay.innerText = "GO!";
+                } else {
+                    clearInterval(window.countdownInterval);
+                    countdownDisplay.style.display = 'none';
+                    isCountingDown = false;
+                    isPlaying = true;
+                }
+            }, 1000);
+        };
+
+        window.showResultScreen = function() {
+            cancelAnimationFrame(animationFrameId);
+            for(let i=0; i<4; i++) stopHoldSound(i);
+
+            document.getElementById('final-score').innerText = score;
+            document.getElementById('max-combo-val').innerText = maxCombo;
+            
+            hud.style.display = 'none';
+            gameScreen.style.display = 'none';
+            
+            resultScreen.style.display = 'flex';
+            
+            // Trigger BAM! Animation
+            setTimeout(() => {
+                resultContent.classList.add('bam-anim');
+            }, 50);
+        };
+
+        window.restartGame = function() {
+            resultScreen.style.display = 'none';
+            startScreen.style.display = 'flex';
+        };
+
+    </script>
+</body>
+</html>
